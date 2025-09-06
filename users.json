@@ -1,0 +1,30 @@
+[
+  {
+    "id": "1",
+    "name": "Admin User",
+    "email": "admin@cinespa.com",
+    "password": "admin123",
+    "role": "admin"
+  },
+  {
+    "id": "2",
+    "name": "John Director",
+    "email": "john@cinespa.com",
+    "password": "john123",
+    "role": "director"
+  },
+  {
+    "id": "3",
+    "name": "Sarah Producer",
+    "email": "sarah@cinespa.com",
+    "password": "sarah123",
+    "role": "producer"
+  },
+  {
+    "id": "2a68e741-b474-40f4-b035-4d91e7726b7f",
+    "name": "Carlin Venishiya",
+    "email": "cinespa@marktechnologies.in",
+    "password": "3b612c75a7b5048a435fb6ec81e52ff92d6d795a8b5a9c17070f6a63c97a53b2",
+    "role": "user"
+  }
+]

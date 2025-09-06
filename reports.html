@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - Cinespa{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h1>Reports & Analytics</h1>
+        <p class="text-muted">Production insights and performance metrics</p>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Total Tasks</h5>
+                        <h2>{{ total_tasks }}</h2>
+                    </div>
+                    <i class="fas fa-tasks fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Completed</h5>
+                        <h2>{{ completed_tasks }}</h2>
+                    </div>
+                    <i class="fas fa-check-circle fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">In Progress</h5>
+                        <h2>{{ in_progress_tasks }}</h2>
+                    </div>
+                    <i class="fas fa-spinner fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Team Members</h5>
+                        <h2>{{ users | length }}</h2>
+                    </div>
+                    <i class="fas fa-users fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Task Status Distribution</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="statusChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Task Priority Distribution</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="priorityChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Task Completion Timeline -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Task Completion Timeline</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="timelineChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Team Performance -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Team Performance</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Team Member</th>
+                                <th>Total Tasks</th>
+                                <th>Completed</th>
+                                <th>In Progress</th>
+                                <th>To Do</th>
+                                <th>Completion Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users %}
+                            <tr>
+                                <td>{{ user.name }}</td>
+                                <td>{{ tasks | selectattr('assigned_to', 'equalto', user.id) | list | length }}</td>
+                                <td>{{ tasks | selectattr('assigned_to', 'equalto', user.id) | selectattr('status', 'equalto', 'Completed') | list | length }}</td>
+                                <td>{{ tasks | selectattr('assigned_to', 'equalto', user.id) | selectattr('status', 'equalto', 'In Progress') | list | length }}</td>
+                                <td>{{ tasks | selectattr('assigned_to', 'equalto', user.id) | selectattr('status', 'equalto', 'To Do') | list | length }}</td>
+                                <td>
+                                    {% set total = tasks | selectattr('assigned_to', 'equalto', user.id) | list | length %}
+                                    {% set completed = tasks | selectattr('assigned_to', 'equalto', user.id) | selectattr('status', 'equalto', 'Completed') | list | length %}
+                                    {% if total > 0 %}
+                                        {{ (completed / total * 100) | round(1) }}%
+                                    {% else %}
+                                        0%
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    border: 1px solid rgba(0, 0, 0, 0.125);
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Status Chart
+const statusCtx = document.getElementById('statusChart').getContext('2d');
+const statusChart = new Chart(statusCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['To Do', 'In Progress', 'Completed'],
+        datasets: [{
+            data: [
+                {{ tasks | selectattr('status', 'equalto', 'To Do') | list | length }},
+                {{ tasks | selectattr('status', 'equalto', 'In Progress') | list | length }},
+                {{ tasks | selectattr('status', 'equalto', 'Completed') | list | length }}
+            ],
+            backgroundColor: [
+                '#6c757d',
+                '#ffc107',
+                '#28a745'
+            ],
+            borderWidth: 1
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
+    }
+});
+
+// Priority Chart
+const priorityCtx = document.getElementById('priorityChart').getContext('2d');
+const priorityChart = new Chart(priorityCtx, {
+    type: 'bar',
+    data: {
+        labels: ['High', 'Medium', 'Low'],
+        datasets: [{
+            label: 'Number of Tasks',
+            data: [
+                {{ tasks | selectattr('priority', 'equalto', 'High') | list | length }},
+                {{ tasks | selectattr('priority', 'equalto', 'Medium') | list | length }},
+                {{ tasks | selectattr('priority', 'equalto', 'Low') | list | length }}
+            ],
+            backgroundColor: [
+                '#dc3545',
+                '#ffc107',
+                '#28a745'
+            ]
+        }]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+
+// Timeline Chart (dummy data for demonstration)
+const timelineCtx = document.getElementById('timelineChart').getContext('2d');
+const timelineChart = new Chart(timelineCtx, {
+    type: 'line',
+    data: {
+        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+        datasets: [{
+            label: 'Tasks Completed',
+            data: [12, 19, 3, 5, 2, 30],
+            borderColor: '#007bff',
+            backgroundColor: 'rgba(0, 123, 255, 0.1)',
+            fill: true,
+            tension: 0.3
+        }]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

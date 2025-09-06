@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Calendar - Cinespa{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h1>Production Calendar</h1>
+        <p class="text-muted">Schedule and deadlines</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-body">
+                <div id="calendar"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet">
+<style>
+.fc-event {
+    cursor: pointer;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var calendarEl = document.getElementById('calendar');
+    
+    var calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: 'dayGridMonth',
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,timeGridDay'
+        },
+        events: function(fetchInfo, successCallback, failureCallback) {
+            fetch('/api/tasks')
+                .then(response => response.json())
+                .then(tasks => {
+                    const events = tasks.map(task => ({
+                        id: task.id,
+                        title: task.title,
+                        start: task.due_date,
+                        extendedProps: {
+                            description: task.description,
+                            status: task.status,
+                            priority: task.priority
+                        }
+                    }));
+                    successCallback(events);
+                })
+                .catch(failureCallback);
+        },
+        eventClick: function(info) {
+            alert(`Task: ${info.event.title}\nStatus: ${info.event.extendedProps.status}\nPriority: ${info.event.extendedProps.priority}`);
+        }
+    });
+    
+    calendar.render();
+});
+</script>
+{% endblock %}

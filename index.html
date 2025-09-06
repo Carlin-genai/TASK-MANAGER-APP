@@ -1,0 +1,365 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Cinespa{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h1 class="mb-0">Dashboard</h1>
+        <p class="text-muted">Welcome back, {{ session.user_name }}!</p>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Total Tasks</h5>
+                        <h2 id="total-tasks">-</h2>
+                    </div>
+                    <i class="fas fa-tasks fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Completed</h5>
+                        <h2 id="completed-tasks">-</h2>
+                    </div>
+                    <i class="fas fa-check-circle fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">In Progress</h5>
+                        <h2 id="in-progress-tasks">-</h2>
+                    </div>
+                    <i class="fas fa-spinner fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Team Members</h5>
+                        <h2 id="team-members">-</h2>
+                    </div>
+                    <i class="fas fa-users fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Tasks -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Recent Tasks</h5>
+                <a href="{{ url_for('tasks') }}" class="btn btn-primary btn-sm">View All</a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Task</th>
+                                <th>Project</th>
+                                <th>Assigned To</th>
+                                <th>Status</th>
+                                <th>Due Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-tasks">
+                            <tr>
+                                <td colspan="5" class="text-center">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Upcoming Deadlines</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-group" id="upcoming-deadlines">
+                    <li class="list-group-item text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Projects Overview -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Projects Overview</h5>
+            </div>
+            <div class="card-body">
+                <div class="row" id="projects-overview">
+                    <div class="col-12 text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Load all dashboard data with error handling
+    document.addEventListener('DOMContentLoaded', function() {
+        loadDashboardData();
+    });
+    
+    async function loadDashboardData() {
+        try {
+            // Load all data in parallel for better performance
+            const [tasksResponse, projectsResponse, usersResponse] = await Promise.all([
+                fetchWithTimeout('/api/tasks'),
+                fetchWithTimeout('/data/projects.json'),
+                fetchWithTimeout('/data/users.json')
+            ]);
+            
+            const tasks = await tasksResponse.json();
+            const projects = await projectsResponse.json();
+            const users = await usersResponse.json();
+            
+            // Update all dashboard components
+            updateStats(tasks, users);
+            updateRecentTasks(tasks);
+            updateUpcomingDeadlines(tasks);
+            updateProjectsOverview(projects);
+            
+        } catch (error) {
+            console.error('Error loading dashboard data:', error);
+            showNotification('Failed to load dashboard data. Please try again.', 'danger');
+            
+            // Show error states
+            document.getElementById('total-tasks').textContent = 'Error';
+            document.getElementById('completed-tasks').textContent = 'Error';
+            document.getElementById('in-progress-tasks').textContent = 'Error';
+            document.getElementById('team-members').textContent = 'Error';
+            
+            document.getElementById('recent-tasks').innerHTML = `
+                <tr>
+                    <td colspan="5" class="text-center text-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Failed to load tasks
+                    </td>
+                </tr>
+            `;
+            
+            document.getElementById('upcoming-deadlines').innerHTML = `
+                <li class="list-group-item text-center text-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Failed to load deadlines
+                </li>
+            `;
+            
+            document.getElementById('projects-overview').innerHTML = `
+                <div class="col-12 text-center text-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Failed to load projects
+                </div>
+            `;
+        }
+    }
+    
+    function updateStats(tasks, users) {
+        document.getElementById('total-tasks').textContent = tasks.length;
+        document.getElementById('completed-tasks').textContent = tasks.filter(t => t.status === 'Completed').length;
+        document.getElementById('in-progress-tasks').textContent = tasks.filter(t => t.status === 'In Progress').length;
+        document.getElementById('team-members').textContent = users.length;
+    }
+    
+    function updateRecentTasks(tasks) {
+        const recentTasks = tasks.slice(0, 5);
+        const recentTasksBody = document.getElementById('recent-tasks');
+        
+        if (recentTasks.length === 0) {
+            recentTasksBody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="text-center text-muted">
+                        No tasks found
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+        
+        recentTasksBody.innerHTML = '';
+        
+        recentTasks.forEach(task => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${escapeHtml(task.title)}</td>
+                <td>${escapeHtml(task.project_id || 'N/A')}</td>
+                <td>${escapeHtml(getUserName(task.assigned_to) || 'Unassigned')}</td>
+                <td><span class="badge bg-${getStatusClass(task.status)}">${escapeHtml(task.status)}</span></td>
+                <td>${escapeHtml(task.due_date)}</td>
+            `;
+            recentTasksBody.appendChild(row);
+        });
+    }
+    
+    function updateUpcomingDeadlines(tasks) {
+        const upcomingDeadlines = tasks
+            .filter(t => t.status !== 'Completed')
+            .sort((a, b) => new Date(a.due_date) - new Date(b.due_date))
+            .slice(0, 5);
+        
+        const deadlinesList = document.getElementById('upcoming-deadlines');
+        
+        if (upcomingDeadlines.length === 0) {
+            deadlinesList.innerHTML = `
+                <li class="list-group-item text-center text-muted">
+                    No upcoming deadlines
+                </li>
+            `;
+            return;
+        }
+        
+        deadlinesList.innerHTML = '';
+        
+        upcomingDeadlines.forEach(task => {
+            const item = document.createElement('li');
+            item.className = 'list-group-item d-flex justify-content-between align-items-center';
+            item.innerHTML = `
+                <div>
+                    <strong>${escapeHtml(task.title)}</strong>
+                    <div class="small text-muted">${escapeHtml(task.project_id || 'N/A')}</div>
+                </div>
+                <span class="badge bg-${getPriorityClass(task.priority)}">${escapeHtml(task.priority)}</span>
+            `;
+            deadlinesList.appendChild(item);
+        });
+    }
+    
+    function updateProjectsOverview(projects) {
+        const projectsContainer = document.getElementById('projects-overview');
+        
+        if (projects.length === 0) {
+            projectsContainer.innerHTML = `
+                <div class="col-12 text-center text-muted">
+                    No projects found
+                </div>
+            `;
+            return;
+        }
+        
+        projectsContainer.innerHTML = '';
+        
+        projects.forEach(project => {
+            const col = document.createElement('div');
+            col.className = 'col-md-6 mb-3';
+            col.innerHTML = `
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">${escapeHtml(project.name)}</h5>
+                        <p class="card-text">Status: <span class="badge bg-${getProjectStatusClass(project.status)}">${escapeHtml(project.status)}</span></p>
+                        <p class="card-text">Timeline: ${escapeHtml(project.start_date)} to ${escapeHtml(project.end_date)}</p>
+                        <div class="progress">
+                            <div class="progress-bar" role="progressbar" style="width: ${getProjectProgress(project.status)}%" aria-valuenow="${getProjectProgress(project.status)}" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            projectsContainer.appendChild(col);
+        });
+    }
+    
+    // Helper functions
+    function getStatusClass(status) {
+        switch(status) {
+            case 'Completed': return 'success';
+            case 'In Progress': return 'warning';
+            case 'To Do': return 'secondary';
+            case 'Blocked': return 'danger';
+            default: return 'secondary';
+        }
+    }
+    
+    function getPriorityClass(priority) {
+        switch(priority) {
+            case 'High': return 'danger';
+            case 'Medium': return 'warning';
+            case 'Low': return 'success';
+            default: return 'secondary';
+        }
+    }
+    
+    function getProjectStatusClass(status) {
+        switch(status) {
+            case 'Completed': return 'success';
+            case 'In Production': return 'primary';
+            case 'Pre-Production': return 'info';
+            default: return 'secondary';
+        }
+    }
+    
+    function getProjectProgress(status) {
+        switch(status) {
+            case 'Completed': return 100;
+            case 'In Production': return 60;
+            case 'Pre-Production': return 20;
+            default: return 0;
+        }
+    }
+    
+    function getUserName(userId) {
+        // This would normally fetch from user data
+        // For now, return a placeholder
+        return userId ? `User ${userId.substring(0, 5)}` : 'Unassigned';
+    }
+    
+    function escapeHtml(text) {
+        if (!text) return '';
+        const map = {
+            '&': '&amp;',
+            '<': '<',
+            '>': '>',
+            '"': '&quot;',
+            "'": '&#039;'
+        };
+        return text.toString().replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
+    
+    // Make function available globally for real-time updates
+    window.loadDashboardData = loadDashboardData;
+</script>
+{% endblock %}
